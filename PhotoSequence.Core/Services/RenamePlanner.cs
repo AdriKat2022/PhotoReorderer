@@ -7,7 +7,7 @@ public sealed class RenamePlanner
     public RenamePlan CreatePlan(
         IReadOnlyList<PhotoItem> photos,
         string prefix,
-        string? sidecarExtension,
+        bool renameSidecars,
         IEnumerable<string> existingPaths)
     {
         var operations = new List<RenameOperation>();
@@ -25,30 +25,24 @@ public sealed class RenamePlanner
             return CreateResult(operations, errors);
         }
 
-        if (!string.IsNullOrWhiteSpace(sidecarExtension))
-        {
-            if (!sidecarExtension.StartsWith('.') || sidecarExtension.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
-            {
-                errors.Add("The sidecar extension is invalid.");
-                return CreateResult(operations, errors);
-            }
-        }
-        else
-        {
-            sidecarExtension = null;
-        }
-
         var orderedPhotos = photos
             .OrderBy(photo => photo.SortIndex)
             .ToList();
 
         var digitCount = orderedPhotos.Count.ToString().Length;
 
-        foreach (var (photo, index) in orderedPhotos.Select((p, i) => (p, i)))
+        foreach ((PhotoItem photo, int index) in orderedPhotos.Select((p, i) => (p, i)))
         {
+            var directory = Path.GetDirectoryName(photo.ImagePath);
+            
+            if (string.IsNullOrEmpty(directory))
+            {
+                errors.Add($"Invalid photo path: {photo.ImagePath}");
+                continue;
+            }
+            
             var number = (index + 1).ToString($"D{digitCount}");
 
-            var directory = Path.GetDirectoryName(photo.ImagePath)!;
             var extension = Path.GetExtension(photo.ImagePath);
 
             var newImageName = $"{prefix}{number}{extension}";
@@ -56,33 +50,31 @@ public sealed class RenamePlanner
 
             AddOperation(operations, photo.ImagePath, newImagePath);
 
-            if (photo.SidecarPath is not null && sidecarExtension is null)
+            if (!renameSidecars)
             {
-                errors.Add(
-                    $"A sidecar exists for '{Path.GetFileName(photo.ImagePath)}', " +
-                    "but no sidecar extension is configured.");
+                if (photo.SidecarPaths.Count > 0);
+                // Maybe issue a warning instead of an error.
+                // errors.Add((photo.SidecarPaths.Count == 1 ? "A sidecar exists" : "Multiple sidecars exist") +
+                //     $" for '{Path.GetFileName(photo.ImagePath)}', but sidecar renaming is disabled.");
 
                 continue;
             }
-            
-            if (photo.SidecarPath is not null && sidecarExtension is not null)
-            {
-                var expectedSidecarPath =
-                    photo.ImagePath + sidecarExtension;
 
-                if (!string.Equals(
-                    photo.SidecarPath,
-                    expectedSidecarPath,
-                    StringComparison.OrdinalIgnoreCase))
+            foreach (var sidecarPath in photo.SidecarPaths)
+            {
+                var expectedPrefix = photo.ImagePath + ".";
+
+                if (!sidecarPath.StartsWith(expectedPrefix, StringComparison.OrdinalIgnoreCase))
                 {
                     errors.Add(
-                        $"The sidecar for '{Path.GetFileName(photo.ImagePath)}' " +
-                        "does not match the configured extension.");
-
+                        $"Sidecar '{Path.GetFileName(sidecarPath)}' " +
+                        $"does not belong to '{Path.GetFileName(photo.ImagePath)}'.");
                     continue;
                 }
 
-                AddOperation(operations, photo.SidecarPath, newImagePath + sidecarExtension);
+                var suffix = sidecarPath[photo.ImagePath.Length..];
+
+                AddOperation(operations, sidecarPath, newImagePath + suffix);
             }
         }
 
@@ -94,10 +86,7 @@ public sealed class RenamePlanner
         return CreateResult(errors.Count == 0 ? operations : [], errors);
     }
 
-    private static void AddOperation(
-        ICollection<RenameOperation> operations,
-        string source,
-        string destination)
+    private static void AddOperation(ICollection<RenameOperation> operations, string source, string destination)
     {
         if (!string.Equals(source, destination, StringComparison.OrdinalIgnoreCase))
         {
@@ -105,10 +94,7 @@ public sealed class RenamePlanner
         }
     }
 
-    private static void ValidateCollisions(
-        IReadOnlyList<RenameOperation> operations,
-        IEnumerable<string> existingPaths,
-        ICollection<string> errors)
+    private static void ValidateCollisions(IReadOnlyList<RenameOperation> operations, IEnumerable<string> existingPaths, ICollection<string> errors)
     {
         var comparer = StringComparer.OrdinalIgnoreCase;
 
@@ -128,6 +114,14 @@ public sealed class RenamePlanner
                 errors.Add(
                     $"Multiple files would be renamed to " +
                     $"'{Path.GetFileName(operation.DestinationPath)}'.");
+            }
+
+            // Check if the file still exists.
+            if (!existing.Contains(operation.SourcePath))
+            {
+                errors.Add(
+                    $"Source file not found: " +
+                    $"'{Path.GetFileName(operation.SourcePath)}'.");
             }
 
             // Check the destination wouldn't collide with existing files.

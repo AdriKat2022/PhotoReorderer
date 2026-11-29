@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using PhotoSequence.App.Services;
 using PhotoSequence.App.ViewModels;
 using PhotoSequence.Core.Interfaces;
+using PhotoSequence.Core.Services;
 using PhotoSequence.Infrastructure.FileSystem;
 
 namespace PhotoSequence.App;
@@ -21,6 +22,9 @@ public partial class App : Application
         services.AddSingleton<IPhotoScanner, PhotoScanner>();
         
         services.AddSingleton<PhotoThumbnailProvider>();
+
+        services.AddSingleton<RenamePlanner>();
+        services.AddSingleton<IFileRenameService, FileRenameService>();
         
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<MainWindow>();

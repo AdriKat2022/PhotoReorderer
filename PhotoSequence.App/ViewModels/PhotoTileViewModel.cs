@@ -11,7 +11,8 @@ public partial class PhotoTileViewModel : ObservableObject
 
     public string FileName => Path.GetFileName(Photo.ImagePath);
 
-    [ObservableProperty] private ImageSource? thumbnail;
+    [ObservableProperty]
+    public partial ImageSource? Thumbnail { get; set; }
 
     public PhotoTileViewModel(PhotoItem photo)
     {

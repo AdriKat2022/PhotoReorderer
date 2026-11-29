@@ -8,89 +8,56 @@ public sealed class PhotoScanner : IPhotoScanner
     private static readonly HashSet<string> SupportedExtensions =
         new(StringComparer.OrdinalIgnoreCase)
         {
-            // Common image formats
             ".jpg", ".jpeg", ".png", ".tif", ".tiff",
             ".bmp", ".gif", ".webp",
-
-            // Common camera RAW formats
             ".nef", ".nrw", ".cr2", ".cr3", ".arw",
             ".dng", ".raf", ".orf", ".rw2", ".pef",
             ".srw", ".x3f"
         };
 
-    public Task<IReadOnlyList<PhotoItem>> ScanAsync(
-        string folderPath,
-        string? sidecarExtension,
-        CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<PhotoItem>> ScanAsync(string folderPath, CancellationToken cancellationToken = default)
     {
         return Task.Run<IReadOnlyList<PhotoItem>>(() =>
         {
-            cancellationToken.ThrowIfCancellationRequested();
-
             if (!Directory.Exists(folderPath))
-                throw new DirectoryNotFoundException(
-                    $"Folder not found: {folderPath}");
+                throw new DirectoryNotFoundException(folderPath);
 
-            if (sidecarExtension is not null)
-            {
-                if (!sidecarExtension.StartsWith('.') ||
-                    sidecarExtension.IndexOfAny(
-                        Path.GetInvalidFileNameChars()) >= 0)
-                {
-                    throw new ArgumentException(
-                        "Invalid sidecar extension.",
-                        nameof(sidecarExtension));
-                }
-            }
-
-            var files = Directory.EnumerateFiles(
+            var files = Directory.GetFiles(
                 folderPath,
                 "*",
                 SearchOption.TopDirectoryOnly);
 
-            var photos = new List<PhotoItem>();
+            var photos = files
+                .Where(path => SupportedExtensions.Contains(
+                    Path.GetExtension(path)))
+                .ToList();
 
-            foreach (var imagePath in files)
+            var result = new List<PhotoItem>();
+
+            foreach (var imagePath in photos)
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                var extension = Path.GetExtension(imagePath);
+                var sidecars = files
+                    .Where(path => path.StartsWith(imagePath + ".", StringComparison.OrdinalIgnoreCase))
+                    .ToList();
 
-                if (!SupportedExtensions.Contains(extension))
-                    continue;
-
-                string? sidecarPath = null;
-
-                if (sidecarExtension is not null)
-                {
-                    var expectedSidecar =
-                        imagePath + sidecarExtension;
-
-                    if (File.Exists(expectedSidecar))
-                        sidecarPath = expectedSidecar;
-                }
-
-                photos.Add(new PhotoItem
+                result.Add(new PhotoItem
                 {
                     ImagePath = imagePath,
-                    SidecarPath = sidecarPath,
+                    SidecarPaths = sidecars,
                     SortIndex = 0
                 });
             }
 
-            var orderedPhotos = photos
-                .OrderBy(
-                    photo => Path.GetFileName(photo.ImagePath),
-                    StringComparer.OrdinalIgnoreCase)
-                .ThenBy(
-                    photo => Path.GetFileName(photo.ImagePath),
-                    StringComparer.Ordinal)
+            var ordered = result
+                .OrderBy(p => Path.GetFileName(p.ImagePath), StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
-            for (var i = 0; i < orderedPhotos.Count; i++)
-                orderedPhotos[i].SortIndex = i;
+            for (var i = 0; i < ordered.Count; i++)
+                ordered[i].SortIndex = i;
 
-            return orderedPhotos;
+            return ordered;
         }, cancellationToken);
     }
 }

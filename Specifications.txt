@@ -5,3 +5,7 @@ Features :
 - "Rename" button which acts as a confirmation button.
 
 UI : Very minimalist, grid or list layout, the selected photo can be previewed on the side
+
+Known issues :
+- Rename button should be active even if the order is the same (the user maybe wants to simply rename all photos).
+- Sidecar should be a checkbox and auto detected ("[x] Rename Sidecar") the user should never have to specify the name of the sidecar since it should be the same file name + an additional extension.

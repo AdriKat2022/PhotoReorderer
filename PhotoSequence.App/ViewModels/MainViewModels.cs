@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PhotoSequence.App.Services;
 using PhotoSequence.Core.Interfaces;
+using PhotoSequence.Core.Services;
 
 namespace PhotoSequence.App.ViewModels;
 
@@ -12,33 +13,31 @@ public partial class MainViewModel : ObservableObject
     private readonly IFolderPicker _folderPicker;
     private readonly IPhotoScanner _photoScanner;
     private readonly PhotoThumbnailProvider _thumbnailProvider;
-
+    private readonly RenamePlanner _renamePlanner;
+    private readonly IFileRenameService _fileRenameService;
+    
     public ObservableCollection<PhotoTileViewModel> Photos { get; } = [];
 
-    [ObservableProperty]
-    private string selectedFolder = "No folder selected";
+    [ObservableProperty] public partial string SelectedFolder { get; set; } = "No folder selected";
+    [ObservableProperty] public partial PhotoTileViewModel? SelectedPhoto { get; set; }
+    [ObservableProperty] public partial bool IsLoading { get; set; }
+    [ObservableProperty] public partial string StatusMessage { get; set; } = "Open a folder to get started.";
+    [ObservableProperty] public partial string FilePrefix { get; set; } = "Photo_";
+    [ObservableProperty] public partial bool HasPendingChanges { get; set; }
+    [ObservableProperty] public partial bool CanRename { get; set; }
+    [ObservableProperty] public partial bool RenameSidecars { get; set; } = true;
 
-    [ObservableProperty]
-    private PhotoTileViewModel? selectedPhoto;
-
-    [ObservableProperty]
-    private bool isLoading;
-
-    [ObservableProperty]
-    private string statusMessage = "Open a folder to get started.";
-
-    // Leave empty to start without sidecar detection.
-    [ObservableProperty]
-    private string sidecarExtension = "";
-
-    public MainViewModel(
-        IFolderPicker folderPicker,
+    public MainViewModel(IFolderPicker folderPicker,
         IPhotoScanner photoScanner,
-        PhotoThumbnailProvider thumbnailProvider)
+        PhotoThumbnailProvider thumbnailProvider,
+        RenamePlanner renamePlanner,
+        IFileRenameService fileRenameService)
     {
         _folderPicker = folderPicker;
         _photoScanner = photoScanner;
         _thumbnailProvider = thumbnailProvider;
+        _renamePlanner = renamePlanner;
+        _fileRenameService = fileRenameService;
     }
 
     [RelayCommand]
@@ -67,13 +66,7 @@ public partial class MainViewModel : ObservableObject
 
         try
         {
-            var extension = string.IsNullOrWhiteSpace(SidecarExtension)
-                ? null
-                : SidecarExtension.Trim();
-
-            var photos = await _photoScanner.ScanAsync(
-                SelectedFolder,
-                extension);
+            var photos = await _photoScanner.ScanAsync(SelectedFolder);
 
             foreach (var photo in photos)
             {
@@ -83,9 +76,7 @@ public partial class MainViewModel : ObservableObject
             // Load thumbnails one by one for now.
             foreach (var photo in Photos)
             {
-                photo.Thumbnail =
-                    await _thumbnailProvider.LoadThumbnailAsync(
-                        photo.Photo.ImagePath);
+                photo.Thumbnail = await _thumbnailProvider.LoadThumbnailAsync(photo.Photo.ImagePath);
             }
 
             StatusMessage = $"{Photos.Count} photos loaded.";
@@ -100,5 +91,122 @@ public partial class MainViewModel : ObservableObject
         {
             IsLoading = false;
         }
+
+        StatusMessage = $"{Photos.Count} photos loaded.";
+        SelectedPhoto = Photos.FirstOrDefault();
+
+        UpdatePendingChanges();
+    }
+
+    [RelayCommand]
+    private async Task RenameAsync()
+    {
+        if (!CanRename || IsLoading)
+            return;
+
+        IsLoading = true;
+        StatusMessage = "Renaming files...";
+
+        try
+        {
+            var photoItems = Photos
+                .Select(photo => photo.Photo)
+                .ToList();
+
+            var existingPaths = Directory
+                .EnumerateFiles(SelectedFolder)
+                .ToList();
+
+            var plan = _renamePlanner.CreatePlan(
+                photoItems,
+                FilePrefix,
+                RenameSidecars,
+                existingPaths);
+
+            if (!plan.IsValid || !plan.HasChanges)
+            {
+                StatusMessage = plan.Errors.Count > 0
+                    ? string.Join(" ", plan.Errors)
+                    : "There are no changes to apply.";
+
+                UpdatePendingChanges();
+                return;
+            }
+
+            await _fileRenameService.ExecuteAsync(plan);
+
+            StatusMessage = "Files renamed successfully.";
+
+            await LoadPhotosAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Rename failed: {ex.Message}";
+            UpdatePendingChanges();
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+    
+    public void MovePhoto(PhotoTileViewModel photo, int targetIndex)
+    {
+        var currentIndex = Photos.IndexOf(photo);
+
+        if (currentIndex < 0 || targetIndex < 0 ||
+            targetIndex >= Photos.Count)
+        {
+            return;
+        }
+
+        if (currentIndex == targetIndex)
+            return;
+
+        Photos.Move(currentIndex, targetIndex);
+
+        for (var i = 0; i < Photos.Count; i++)
+        {
+            Photos[i].Photo.SortIndex = i;
+        }
+        
+        UpdatePendingChanges();
+    }
+
+    private void UpdatePendingChanges()
+    {
+        if (Photos.Count == 0 || !Directory.Exists(SelectedFolder))
+        {
+            HasPendingChanges = false;
+            CanRename = false;
+            return;
+        }
+
+        var photoItems = Photos
+            .Select(photo => photo.Photo)
+            .ToList();
+
+        var existingPaths = Directory
+            .EnumerateFiles(SelectedFolder)
+            .ToList();
+
+        var plan = _renamePlanner.CreatePlan(
+            photoItems,
+            FilePrefix,
+            RenameSidecars,
+            existingPaths);
+
+        HasPendingChanges = plan.HasChanges;
+        CanRename = plan.IsValid && plan.HasChanges;
+    }
+
+    partial void OnFilePrefixChanged(string value)
+    {
+        UpdatePendingChanges();
+    }
+
+    partial void OnRenameSidecarsChanged(bool value)
+    {
+        UpdatePendingChanges();
     }
 }
