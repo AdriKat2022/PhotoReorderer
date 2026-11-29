@@ -1,0 +1,28 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PhotoSequence.App", "PhotoSequence.App\PhotoSequence.App.csproj", "{6379D05D-B786-4778-A90E-F526F485A4A0}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PhotoSequence.Core", "PhotoSequence.Core\PhotoSequence.Core.csproj", "{F199A17B-DB88-4C07-9257-8BA2EAF064BE}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PhotoSequence.Infrastructure", "PhotoSequence.Infrastructure\PhotoSequence.Infrastructure.csproj", "{CF1BE2FF-6873-4625-AEF5-5E04205F457B}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{6379D05D-B786-4778-A90E-F526F485A4A0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6379D05D-B786-4778-A90E-F526F485A4A0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6379D05D-B786-4778-A90E-F526F485A4A0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6379D05D-B786-4778-A90E-F526F485A4A0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F199A17B-DB88-4C07-9257-8BA2EAF064BE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F199A17B-DB88-4C07-9257-8BA2EAF064BE}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F199A17B-DB88-4C07-9257-8BA2EAF064BE}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F199A17B-DB88-4C07-9257-8BA2EAF064BE}.Release|Any CPU.Build.0 = Release|Any CPU
+		{CF1BE2FF-6873-4625-AEF5-5E04205F457B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{CF1BE2FF-6873-4625-AEF5-5E04205F457B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{CF1BE2FF-6873-4625-AEF5-5E04205F457B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{CF1BE2FF-6873-4625-AEF5-5E04205F457B}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal
