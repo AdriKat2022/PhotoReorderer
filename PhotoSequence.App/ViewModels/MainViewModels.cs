@@ -94,7 +94,8 @@ public partial class MainViewModel : ObservableObject
 
         StatusMessage = $"{Photos.Count} photos loaded.";
         SelectedPhoto = Photos.FirstOrDefault();
-
+        FilePrefix = Path.GetDirectoryName(SelectedFolder) + "_";
+        
         UpdatePendingChanges();
     }
 
