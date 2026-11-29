@@ -4,25 +4,22 @@ namespace PhotoSequence.Core.Services;
 
 public sealed class RenamePlanner
 {
-    public RenamePlan CreatePlan(
-        IReadOnlyList<PhotoItem> photos,
-        string prefix,
-        bool renameSidecars,
-        IEnumerable<string> existingPaths)
+    public RenamePlan CreatePlan(IReadOnlyList<PhotoItem> photos, string prefix, bool renameSidecars, IEnumerable<string> existingPaths)
     {
         var operations = new List<RenameOperation>();
         var errors = new List<string>();
+        int sidecarCount = 0;
 
         if (photos.Count == 0)
         {
             errors.Add("There are no photos to rename.");
-            return CreateResult(operations, errors);
+            return CreateResult(operations, errors, sidecarCount);
         }
 
         if (prefix.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
         {
             errors.Add("The prefix contains invalid filename characters.");
-            return CreateResult(operations, errors);
+            return CreateResult(operations, errors, sidecarCount);
         }
 
         var orderedPhotos = photos
@@ -50,15 +47,10 @@ public sealed class RenamePlanner
 
             AddOperation(operations, photo.ImagePath, newImagePath);
 
+            sidecarCount += photo.SidecarPaths.Count;
+            
             if (!renameSidecars)
-            {
-                if (photo.SidecarPaths.Count > 0);
-                // Maybe issue a warning instead of an error.
-                // errors.Add((photo.SidecarPaths.Count == 1 ? "A sidecar exists" : "Multiple sidecars exist") +
-                //     $" for '{Path.GetFileName(photo.ImagePath)}', but sidecar renaming is disabled.");
-
                 continue;
-            }
 
             foreach (var sidecarPath in photo.SidecarPaths)
             {
@@ -77,13 +69,13 @@ public sealed class RenamePlanner
                 AddOperation(operations, sidecarPath, newImagePath + suffix);
             }
         }
-
+        
         if (errors.Count > 0)
-            return CreateResult([], errors);
-
+            return CreateResult([], errors, sidecarCount);
+        
         ValidateCollisions(operations, existingPaths, errors);
 
-        return CreateResult(errors.Count == 0 ? operations : [], errors);
+        return CreateResult(errors.Count == 0 ? operations : [], errors, sidecarCount);
     }
 
     private static void AddOperation(ICollection<RenameOperation> operations, string source, string destination)
@@ -134,12 +126,13 @@ public sealed class RenamePlanner
         }
     }
 
-    private static RenamePlan CreateResult(List<RenameOperation> operations, List<string> errors)
+    private static RenamePlan CreateResult(List<RenameOperation> operations, List<string> errors, int totalSidecarCount)
     {
         return new RenamePlan
         {
             Operations = operations,
-            Errors = errors
+            Errors = errors,
+            TotalSidecarsCount = totalSidecarCount
         };
     }
 }

@@ -63,7 +63,9 @@
 
         <!-- Photo tiles -->
         <Style TargetType="ListBoxItem">
-            <Setter Property="Width" Value="180"/>
+            <Setter Property="Width"
+                    Value="{Binding DataContext.ThumbnailSize,
+                    RelativeSource={RelativeSource AncestorType=ListBox}}" />
             <Setter Property="Margin" Value="5"/>
             <Setter Property="Padding" Value="5"/>
             <Setter Property="Background" Value="{StaticResource CardBrush}"/>
@@ -75,11 +77,11 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
                         <Border x:Name="TileBorder"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="7"
-                                Padding="{TemplateBinding Padding}">
+                                Height="{Binding DataContext.ThumbnailSize,
+                                RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                Background="#17191D"
+                                CornerRadius="4"
+                                ClipToBounds="True">
                             <ContentPresenter/>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -168,15 +170,52 @@
                     </Grid.RowDefinitions>
 
                     <DockPanel Margin="4,0,4,12">
-                        <TextBlock Text="Photos"
-                                   FontSize="15"
-                                   FontWeight="SemiBold"
-                                   DockPanel.Dock="Left"/>
 
-                        <TextBlock Text="{Binding Photos.Count}"
-                                   Foreground="{StaticResource MutedBrush}"
-                                   Margin="10,2,0,0"
-                                   FontSize="12"/>
+                        <!-- Left: Photo heading and count -->
+                        <StackPanel Orientation="Horizontal"
+                                    DockPanel.Dock="Left"
+                                    VerticalAlignment="Center">
+
+                            <TextBlock Text="Photos"
+                                       FontSize="15"
+                                       FontWeight="SemiBold" />
+
+                            <TextBlock Text="{Binding Photos.Count}"
+                                       Foreground="{StaticResource MutedBrush}"
+                                       Margin="10,2,0,0"
+                                       FontSize="12" />
+
+                        </StackPanel>
+
+                        <!-- Right: Thumbnail size control -->
+                        <StackPanel Orientation="Horizontal"
+                                    DockPanel.Dock="Right"
+                                    VerticalAlignment="Center">
+
+                            <TextBlock Text="Thumbnail size"
+                                       Foreground="{StaticResource MutedBrush}"
+                                       FontSize="11"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,8,0" />
+
+                            <Slider Width="110"
+                                    Minimum="100"
+                                    Maximum="300"
+                                    Value="{Binding ThumbnailSize, Mode=TwoWay}"
+                                    IsSnapToTickEnabled="True"
+                                    TickFrequency="20"
+                                    VerticalAlignment="Center" />
+
+                            <TextBlock Text="{Binding ThumbnailSize, StringFormat={}{0:0}px}"
+                                       Foreground="{StaticResource MutedBrush}"
+                                       FontSize="11"
+                                       Width="42"
+                                       TextAlignment="Right"
+                                       VerticalAlignment="Center"
+                                       Margin="8,0,0,0" />
+
+                        </StackPanel>
+
                     </DockPanel>
 
                     <ListBox x:Name="PhotoList"
@@ -184,6 +223,7 @@
                              ItemsSource="{Binding Photos}"
                              SelectedItem="{Binding SelectedPhoto}"
                              AllowDrop="True"
+                             PreviewMouseWheel="PhotoList_PreviewMouseWheel"
                              PreviewMouseLeftButtonDown="PhotoList_PreviewMouseLeftButtonDown"
                              PreviewMouseMove="PhotoList_PreviewMouseMove"
                              DragOver="PhotoList_DragOver"

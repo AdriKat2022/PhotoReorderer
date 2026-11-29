@@ -16,6 +16,8 @@ public partial class MainViewModel : ObservableObject
     private readonly RenamePlanner _renamePlanner;
     private readonly IFileRenameService _fileRenameService;
     
+    public Func<bool> PromptSidecarWarning { get; set; }
+    
     public ObservableCollection<PhotoTileViewModel> Photos { get; } = [];
 
     [ObservableProperty] public partial string SelectedFolder { get; set; } = "No folder selected";
@@ -26,6 +28,8 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] public partial bool HasPendingChanges { get; set; }
     [ObservableProperty] public partial bool CanRename { get; set; }
     [ObservableProperty] public partial bool RenameSidecars { get; set; } = true;
+
+    [ObservableProperty] public partial double ThumbnailSize { get; set; } = 180;
 
     public MainViewModel(IFolderPicker folderPicker,
         IPhotoScanner photoScanner,
@@ -58,11 +62,12 @@ public partial class MainViewModel : ObservableObject
     {
         if (!Directory.Exists(SelectedFolder))
             return;
-
+        
         IsLoading = true;
         Photos.Clear();
         SelectedPhoto = null;
         StatusMessage = "Loading photos...";
+        FilePrefix = Path.GetFileName(SelectedFolder) + "_";
 
         try
         {
@@ -94,8 +99,6 @@ public partial class MainViewModel : ObservableObject
 
         StatusMessage = $"{Photos.Count} photos loaded.";
         SelectedPhoto = Photos.FirstOrDefault();
-        FilePrefix = Path.GetDirectoryName(SelectedFolder) + "_";
-        
         UpdatePendingChanges();
     }
 
@@ -104,7 +107,7 @@ public partial class MainViewModel : ObservableObject
     {
         if (!CanRename || IsLoading)
             return;
-
+        
         IsLoading = true;
         StatusMessage = "Renaming files...";
 
@@ -118,11 +121,7 @@ public partial class MainViewModel : ObservableObject
                 .EnumerateFiles(SelectedFolder)
                 .ToList();
 
-            var plan = _renamePlanner.CreatePlan(
-                photoItems,
-                FilePrefix,
-                RenameSidecars,
-                existingPaths);
+            var plan = _renamePlanner.CreatePlan(photoItems, FilePrefix, RenameSidecars, existingPaths);
 
             if (!plan.IsValid || !plan.HasChanges)
             {
@@ -132,6 +131,13 @@ public partial class MainViewModel : ObservableObject
 
                 UpdatePendingChanges();
                 return;
+            }
+
+            // Prompt the user in case there are unhandled sidecars.
+            if (plan.TotalSidecarsCount > 0 && !RenameSidecars)
+            {
+                if (!PromptSidecarWarning.Invoke())
+                    return;
             }
 
             await _fileRenameService.ExecuteAsync(plan);

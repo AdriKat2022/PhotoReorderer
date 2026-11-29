@@ -14,8 +14,22 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         DataContext = viewModel;
+
+        viewModel.PromptSidecarWarning = PromptUserToProceedSidecarWarning;
     }
 
+    public bool PromptUserToProceedSidecarWarning()
+    {
+        return MessageBox.Show(
+            this,
+            "Associated sidecar files belonging to photos about to be renamed were found, but " +
+            " the 'Rename Sidecars' option is currently disabled.\n\n" +
+            "Sidecar files will keep their original filenames and may no longer match their renamed photos. Proceed with the renaming?",
+            "Sidecar files detected",
+            MessageBoxButton.OKCancel,
+            MessageBoxImage.Warning) == MessageBoxResult.OK;
+    }
+    
     private void PhotoList_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         _dragStartPoint = e.GetPosition(PhotoList);
@@ -112,6 +126,20 @@ public partial class MainWindow : Window
 
     private void PhotoList_Drop(object sender, DragEventArgs e)
     {
+        e.Handled = true;
+    }
+
+    private void PhotoList_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if ((Keyboard.Modifiers & ModifierKeys.Control) == 0)
+            return;
+
+        var viewModel = (MainViewModel)DataContext;
+
+        var change = e.Delta > 0 ? 20 : -20;
+
+        viewModel.ThumbnailSize = Math.Clamp(viewModel.ThumbnailSize + change, 50, 500);
+
         e.Handled = true;
     }
 }
