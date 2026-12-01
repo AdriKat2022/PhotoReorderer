@@ -16,6 +16,7 @@ public partial class MainWindow : Window
         DataContext = viewModel;
 
         viewModel.PromptSidecarWarning = PromptUserToProceedSidecarWarning;
+        viewModel.CloseSortMenu = () => { SortMenuButton.IsChecked = false; };
     }
 
     public bool PromptUserToProceedSidecarWarning()

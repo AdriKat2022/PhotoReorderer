@@ -2,6 +2,7 @@
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PhotoSequence.App.Enums;
 using PhotoSequence.App.Services;
 using PhotoSequence.Core.Interfaces;
 using PhotoSequence.Core.Services;
@@ -15,11 +16,17 @@ public partial class MainViewModel : ObservableObject
     private readonly PhotoThumbnailProvider _thumbnailProvider;
     private readonly RenamePlanner _renamePlanner;
     private readonly IFileRenameService _fileRenameService;
-    
+
+    public Action? CloseSortMenu { get; set; }
     public Func<bool> PromptSidecarWarning { get; set; }
     
     public ObservableCollection<PhotoTileViewModel> Photos { get; } = [];
-
+    
+    public IReadOnlyList<PhotoSortOption> SortModes { get; } =
+    [
+        new(PhotoSortMode.FileName, "Filename")
+    ];
+    
     [ObservableProperty] public partial string SelectedFolder { get; set; } = "No folder selected";
     [ObservableProperty] public partial PhotoTileViewModel? SelectedPhoto { get; set; }
     [ObservableProperty] public partial bool IsLoading { get; set; }
@@ -44,6 +51,13 @@ public partial class MainViewModel : ObservableObject
         _fileRenameService = fileRenameService;
     }
 
+    [RelayCommand]
+    private void SelectSortMode(PhotoSortMode mode)
+    {
+        SortPhotos(mode);
+        CloseSortMenu?.Invoke();
+    }
+    
     [RelayCommand]
     private async Task BrowseFolderAsync()
     {
@@ -207,6 +221,36 @@ public partial class MainViewModel : ObservableObject
         CanRename = plan.IsValid && plan.HasChanges;
     }
 
+    private void SortPhotos(PhotoSortMode mode)
+    {
+        var orderedPhotos = mode switch
+        {
+            PhotoSortMode.FileName => Photos
+                .OrderBy(
+                    photo => photo.FileName,
+                    StringComparer.OrdinalIgnoreCase)
+                .ToList(),
+
+            _ => Photos.ToList()
+        };
+
+        for (var targetIndex = 0;
+             targetIndex < orderedPhotos.Count;
+             targetIndex++)
+        {
+            var photo = orderedPhotos[targetIndex];
+            var currentIndex = Photos.IndexOf(photo);
+
+            if (currentIndex != targetIndex)
+                Photos.Move(currentIndex, targetIndex);
+        }
+
+        for (var i = 0; i < Photos.Count; i++)
+            Photos[i].Photo.SortIndex = i;
+
+        UpdatePendingChanges();
+    }
+    
     partial void OnFilePrefixChanged(string value)
     {
         UpdatePendingChanges();
